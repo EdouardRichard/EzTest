@@ -16,6 +16,9 @@
   <img alt="Playwright 1.64" src="https://img.shields.io/badge/Playwright-1.64-2EAD33">
 </p>
 
+> **露西亚替换曼迪**：夸克：https://pan.quark.cn/s/bc80013742bb 提取码：7RQS。baidu: https://pan.baidu.com/s/1NiO_BY28LO3k3ffqjxsFuA?pwd=sfe8
+
+
 > **Status: v0.2.4 (pre-release).** EzTest implements the complete pipeline below and has been
 > exercised end-to-end on the maintainers' host with a real browser and a real OpenAI-compatible model.
 > This is a preview for evaluation, not a production release — validate it in your own environment
