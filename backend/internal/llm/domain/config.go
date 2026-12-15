@@ -149,7 +149,7 @@ func ValidThinkingType(value string) bool {
 func ValidReasoningEffort(value string) bool {
 	switch value {
 	case ReasoningEffortNone, ReasoningEffortLow, ReasoningEffortMedium,
-		ReasoningEffortHigh, ReasoningEffortXHigh, ReasoningEffortMax:
+		ReasoningEffortHigh, ReasoningEffortXHigh, ReasoningEffortMax, "minimal", "ultra", "persistent":
 		return true
 	default:
 		return false
@@ -196,7 +196,7 @@ func (c Config) Validate() error {
 		return platform.Invalid("thinking_type", "must be one of auto, enabled, disabled")
 	}
 	if !ValidReasoningEffort(c.ReasoningEffort) {
-		return platform.Invalid("reasoning_effort", "must be one of none, low, medium, high, xhigh, max")
+		return platform.Invalid("reasoning_effort", "must be one of none, minimal, low, medium, high, xhigh, max, ultra, persistent")
 	}
 	if c.DefaultModelID < 0 {
 		return platform.Invalid("default_model_id", "must not be negative")

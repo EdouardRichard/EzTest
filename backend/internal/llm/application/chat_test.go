@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -224,7 +225,7 @@ func TestResolveModelReturnsCatalogMetadata(t *testing.T) {
 			ContextWindow:             128000,
 		},
 	}
-	if info != want {
+	if !reflect.DeepEqual(info, want) {
 		t.Fatalf("info = %#v, want %#v", info, want)
 	}
 

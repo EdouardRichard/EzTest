@@ -13,11 +13,21 @@ import { localizeApiError } from "@/lib/api-error-messages"
 import {
   type LLMModel,
   type LLMModelCapabilities,
+  probeLLMModel,
   resetLLMModelParams,
   type UpdateLLMModelInput,
   updateLLMModel,
 } from "./api"
 import { formatTokensK, parseKInput, TOKENS_PER_K } from "./token-units"
+
+const sourceLabels = {
+  manual: "手动设置",
+  probe: "实测通过",
+  builtin: "内置目录",
+  catalog: "网关目录",
+  unknown: "待确认",
+}
+const probeLabels = { verified: "通过", error: "请求失败", inconclusive: "未确认" }
 
 const DEFAULT_CONTEXT_WINDOW_TOKENS = 128_000
 const DEFAULT_MAX_OUTPUT_TOKENS = 4096
@@ -99,6 +109,7 @@ export function ModelEditDialog({ model, onClose, onModelChange }: ModelEditDial
   const [deprecated, setDeprecated] = useState(Boolean(model.deprecated))
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [probing, setProbing] = useState(false)
   const [pending, setPending] = useState(false)
 
   const capabilityState: Record<CapabilityFlag, boolean> = {
@@ -196,6 +207,36 @@ export function ModelEditDialog({ model, onClose, onModelChange }: ModelEditDial
     }
   }
 
+  const canProbe =
+    pristine &&
+    !deprecated &&
+    !current.deprecated &&
+    current.status !== "disabled" &&
+    CAPABILITY_FIELDS.every(({ key }) => capabilityState[key] === modelCapabilities(current)[key])
+  async function handleProbe(): Promise<void> {
+    setError(null)
+    setNotice(null)
+    setPending(true)
+    setProbing(true)
+    try {
+      const { model: saved, checks } = await probeLLMModel(current.config_id, current.id)
+      const resolved = modelCapabilities(saved)
+      setCurrent(saved)
+      setSupportsTools(resolved.supports_tools)
+      setSupportsVision(resolved.supports_vision)
+      setSupportsReasoning(resolved.supports_reasoning)
+      onModelChange(saved)
+      setNotice(
+        `视觉${probeLabels[checks.vision]} · 工具${probeLabels[checks.tools]} · 推理${probeLabels[checks.reasoning]}。已保留手动设置，未确认项沿用原值。`,
+      )
+    } catch (caught) {
+      setError(localizeApiError(caught).message)
+    } finally {
+      setPending(false)
+      setProbing(false)
+    }
+  }
+
   async function handleReset(): Promise<void> {
     setError(null)
     setNotice(null)
@@ -226,7 +267,7 @@ export function ModelEditDialog({ model, onClose, onModelChange }: ModelEditDial
       onClose={onClose}
       title="编辑模型参数"
       description={`调整「${model.model}」的上下文窗口与最大输出；1K = 1000 tokens。`}
-      className="max-w-lg"
+      className="max-h-[94dvh] max-w-[min(92vw,42rem)]! overflow-y-auto"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={pending}>
@@ -298,18 +339,29 @@ export function ModelEditDialog({ model, onClose, onModelChange }: ModelEditDial
 
         <fieldset className="rounded-md border border-border px-3 py-2">
           <legend className="px-1 text-xs font-medium text-foreground">模型能力</legend>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-foreground">
+          <div className="grid gap-3 text-xs text-foreground sm:grid-cols-2">
             {CAPABILITY_FIELDS.map((field) => (
-              <label key={field.key} htmlFor={field.id} className="flex items-center gap-2">
-                <input
-                  id={field.id}
-                  type="checkbox"
-                  checked={capabilityState[field.key]}
-                  disabled={pending}
-                  onChange={(event) => setCapability(field.key, event.target.checked)}
-                />
-                {field.label}
-              </label>
+              <div key={field.key} className="flex items-center justify-between gap-2">
+                <label htmlFor={field.id} className="flex items-center gap-2">
+                  <input
+                    id={field.id}
+                    type="checkbox"
+                    checked={capabilityState[field.key]}
+                    disabled={pending}
+                    onChange={(event) => setCapability(field.key, event.target.checked)}
+                  />
+                  {field.label}
+                </label>
+                <span className="text-[11px] text-muted-foreground">
+                  {capabilityState[field.key] !== modelCapabilities(current)[field.key]
+                    ? "待保存"
+                    : sourceLabels[
+                        current[`${field.key}_source`] ??
+                          current.capabilities?.[`${field.key}_source`] ??
+                          current.source
+                      ]}
+                </span>
+              </div>
             ))}
           </div>
           <label
@@ -327,9 +379,24 @@ export function ModelEditDialog({ model, onClose, onModelChange }: ModelEditDial
           </label>
         </fieldset>
 
+        <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted p-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleProbe()}
+            disabled={pending || !canProbe}
+          >
+            {probing ? "探测中…" : "一键探测能力"}
+          </Button>
+          <p className="min-w-48 flex-1 text-xs text-muted-foreground">
+            {canProbe
+              ? "向当前网关发送 3 次合成测试，可能计费。通过后自动记录，保留手动设置。"
+              : "请先保存修改并确认模型已启用。"}
+          </p>
+        </div>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         {notice ? (
-          <p role="status" className="text-xs text-success">
+          <p role="status" className="text-xs text-foreground">
             {notice}
           </p>
         ) : null}

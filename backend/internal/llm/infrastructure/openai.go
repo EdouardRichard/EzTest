@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,13 +66,22 @@ func (c *Client) ListModels(ctx context.Context, cfg llm.Config) ([]llmapp.Remot
 		return nil, err
 	}
 	var payload struct {
-		Data []remoteModelPayload `json:"data"`
+		Data   []remoteModelPayload `json:"data"`
+		Models json.RawMessage      `json:"models"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return nil, fmt.Errorf("decode llm models response failed: %w", err)
 	}
+	if payload.Data == nil && len(payload.Models) > 0 {
+		if err := json.Unmarshal(payload.Models, &payload.Data); err != nil {
+			return nil, fmt.Errorf("decode models array: %w", err)
+		}
+	}
 	models := make([]llmapp.RemoteModel, 0, len(payload.Data))
 	for _, item := range payload.Data {
+		if strings.TrimSpace(item.ID) == "" {
+			item.ID = item.Slug
+		}
 		name := strings.TrimSpace(item.ID)
 		if name == "" {
 			continue
@@ -251,14 +261,17 @@ func endpointURL(base, suffix string) (string, error) {
 }
 
 type remoteModelPayload struct {
+	Slug                string          `json:"slug"`
+	Levels              json.RawMessage `json:"supported_reasoning_levels"`
+	ReasoningLevels     json.RawMessage `json:"reasoning_levels"`
 	ID                  string          `json:"id"`
 	ContextWindow       int             `json:"context_window"`
 	MaxOutputTokens     int             `json:"max_output_tokens"`
 	MaxOutput           int             `json:"max_output"`
-	SupportsTools       bool            `json:"supports_tools"`
-	SupportsVision      bool            `json:"supports_vision"`
-	SupportsReasoning   bool            `json:"supports_reasoning"`
-	SupportsPromptCache bool            `json:"supports_prompt_cache"`
+	SupportsTools       *bool           `json:"supports_tools"`
+	SupportsVision      *bool           `json:"supports_vision"`
+	SupportsReasoning   *bool           `json:"supports_reasoning"`
+	SupportsPromptCache *bool           `json:"supports_prompt_cache"`
 	InputModalities     []string        `json:"input_modalities"`
 	Capabilities        json.RawMessage `json:"capabilities"`
 }
@@ -268,30 +281,48 @@ func (p remoteModelPayload) remoteModel() llmapp.RemoteModel {
 	if maxOutput <= 0 {
 		maxOutput = p.MaxOutput
 	}
-	vision := p.SupportsVision
-	for _, modality := range p.InputModalities {
-		if strings.EqualFold(strings.TrimSpace(modality), "image") {
-			vision = true
+	var nested struct {
+		Vision              *bool    `json:"vision"`
+		SupportsVision      *bool    `json:"supports_vision"`
+		InputModalities     []string `json:"input_modalities"`
+		FunctionCalling     *bool    `json:"function_calling"`
+		SupportsTools       *bool    `json:"supports_tools"`
+		Reasoning           *bool    `json:"reasoning"`
+		PromptCache         *bool    `json:"prompt_cache"`
+		SupportsReasoning   *bool    `json:"supports_reasoning"`
+		SupportsPromptCache *bool    `json:"supports_prompt_cache"`
+	}
+	_ = json.Unmarshal(p.Capabilities, &nested)
+	var meta llm.Capabilities
+	vision, source := declared(p.SupportsVision, nested.SupportsVision, nested.Vision)
+	modalities := p.InputModalities
+	if len(modalities) == 0 {
+		modalities = nested.InputModalities
+	}
+	if source == llm.SourceUnknown && len(modalities) > 0 {
+		source = llm.SourceCatalog
+		for _, modality := range modalities {
+			if strings.EqualFold(strings.TrimSpace(modality), "image") {
+				vision = true
+				break
+			}
 		}
 	}
-	tools := p.SupportsTools
-	reasoning := p.SupportsReasoning
-	promptCache := p.SupportsPromptCache
-	if len(p.Capabilities) > 0 {
-		var capabilities struct {
-			FunctionCalling     bool `json:"function_calling"`
-			Reasoning           bool `json:"reasoning"`
-			PromptCache         bool `json:"prompt_cache"`
-			SupportsReasoning   bool `json:"supports_reasoning"`
-			SupportsPromptCache bool `json:"supports_prompt_cache"`
-		}
-		if err := json.Unmarshal(p.Capabilities, &capabilities); err == nil {
-			tools = tools || capabilities.FunctionCalling
-			reasoning = reasoning || capabilities.Reasoning || capabilities.SupportsReasoning
-			promptCache = promptCache || capabilities.PromptCache || capabilities.SupportsPromptCache
+	meta.SupportsVisionSource = source
+	tools, source := declared(p.SupportsTools, nested.SupportsTools, nested.FunctionCalling)
+	meta.SupportsToolsSource = source
+	reasoning, source := declared(p.SupportsReasoning, nested.SupportsReasoning, nested.Reasoning)
+	meta.ReasoningLevels = decodeEfforts(p.Levels, p.ReasoningLevels)
+	if len(meta.ReasoningLevels) > 0 {
+		meta.ReasoningLevelsSource = llm.SourceCatalog
+		if source == llm.SourceUnknown {
+			reasoning, source = true, llm.SourceCatalog
 		}
 	}
-	return llmapp.RemoteModel{
+	meta.SupportsReasoningSource = source
+	promptCache, source := declared(p.SupportsPromptCache, nested.SupportsPromptCache, nested.PromptCache)
+	meta.SupportsPromptCacheSource = source
+	return llmapp.RemoteModel{Metadata: &meta,
 		ID:                  strings.TrimSpace(p.ID),
 		ContextWindow:       p.ContextWindow,
 		MaxOutput:           maxOutput,
@@ -308,4 +339,43 @@ func isTimeout(err error) bool {
 	}
 	var netErr net.Error
 	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// An explicit false wins over inferred capabilities, including the local catalog.
+func declared(values ...*bool) (bool, string) {
+	for _, value := range values {
+		if value != nil {
+			return *value, llm.SourceCatalog
+		}
+	}
+	return false, llm.SourceUnknown
+}
+
+func decodeEfforts(fields ...json.RawMessage) []string {
+	var levels []string
+	for _, field := range fields {
+		var entries []json.RawMessage
+		if json.Unmarshal(field, &entries) != nil {
+			continue
+		}
+		for _, entry := range entries {
+			var level string
+			if json.Unmarshal(entry, &level) != nil {
+				var obj struct {
+					Effort string `json:"effort"`
+				}
+				if json.Unmarshal(entry, &obj) != nil {
+					continue
+				}
+				level = obj.Effort
+			}
+			if llm.ValidReasoningEffort(level) && level != llm.ReasoningEffortNone && !slices.Contains(levels, level) {
+				levels = append(levels, level)
+			}
+		}
+		if len(levels) > 0 {
+			break
+		}
+	}
+	return levels
 }

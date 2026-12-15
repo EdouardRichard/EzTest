@@ -65,7 +65,7 @@ func (r configRequest) input() (llmapp.ConfigInput, error) {
 		effort := strings.TrimSpace(*r.ReasoningEffort)
 		if !llm.ValidReasoningEffort(effort) {
 			return llmapp.ConfigInput{}, platform.Invalid("reasoning_effort",
-				"must be one of none, low, medium, high, xhigh, max")
+				"must be one of none, minimal, low, medium, high, xhigh, max, ultra, persistent")
 		}
 		input.ReasoningEffort = &effort
 	}

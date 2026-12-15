@@ -86,20 +86,33 @@ export type LLMProtocol =
 export type LLMStatus = "active" | "disabled"
 export type LLMModelSource = "catalog" | "manual"
 export type LLMThinkingType = "auto" | "enabled" | "disabled"
-export type LLMReasoningEffort = "none" | "low" | "medium" | "high" | "xhigh" | "max"
+export type LLMCapabilitySource = LLMModelSource | "builtin" | "unknown" | "probe"
+export type LLMReasoningEffort =
+  | "minimal"
+  | "ultra"
+  | "persistent"
+  | "none"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max"
 
 /** Merged capability set returned for a model (`llm.Model.Capabilities`). */
 export type LLMModelCapabilities = {
+  reasoning_levels?: LLMReasoningEffort[]
+  reasoning_levels_source?: LLMCapabilitySource
+  builtin_window?: boolean
   supports_tools: boolean
   supports_vision: boolean
   supports_reasoning: boolean
   supports_prompt_cache: boolean
   context_window: number
   /** Provenance mirrors (catalog|manual) exposed by the 0.2.3 DTO. */
-  supports_tools_source?: LLMModelSource
-  supports_vision_source?: LLMModelSource
-  supports_reasoning_source?: LLMModelSource
-  supports_prompt_cache_source?: LLMModelSource
+  supports_tools_source?: LLMCapabilitySource
+  supports_vision_source?: LLMCapabilitySource
+  supports_reasoning_source?: LLMCapabilitySource
+  supports_prompt_cache_source?: LLMCapabilitySource
 }
 
 /** M-07 configuration pre-check (`configDTO.health`). */
@@ -150,10 +163,10 @@ export type LLMModel = {
   supports_tools: boolean
   supports_vision: boolean
   /** Provenance of each capability: `manual` values survive a catalog refresh. */
-  supports_tools_source?: LLMModelSource
-  supports_vision_source?: LLMModelSource
-  supports_reasoning_source?: LLMModelSource
-  supports_prompt_cache_source?: LLMModelSource
+  supports_tools_source?: LLMCapabilitySource
+  supports_vision_source?: LLMCapabilitySource
+  supports_reasoning_source?: LLMCapabilitySource
+  supports_prompt_cache_source?: LLMCapabilitySource
   /** 0.2.1 capability set; optional for older/partial payloads. */
   capabilities?: LLMModelCapabilities
   /** Deprecated catalog rows stay visible but are not selectable. */
@@ -286,6 +299,16 @@ export function deleteLLMModel(configId: string, modelId: string): Promise<void>
 export function resetLLMModelParams(configId: string, modelId: string): Promise<LLMModel> {
   return apiPost<LLMModel>(
     `/api/admin/llm/configs/${encodeURIComponent(configId)}/models/${encodeURIComponent(modelId)}/reset-params`,
+  )
+}
+
+export type ModelProbeResult = {
+  model: LLMModel
+  checks: Record<"tools" | "vision" | "reasoning", "verified" | "error" | "inconclusive">
+}
+export function probeLLMModel(configId: string, modelId: string): Promise<ModelProbeResult> {
+  return apiPost<ModelProbeResult>(
+    `/api/admin/llm/configs/${encodeURIComponent(configId)}/models/${encodeURIComponent(modelId)}/probe`,
   )
 }
 

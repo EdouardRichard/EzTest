@@ -41,6 +41,7 @@ import {
 } from "./api"
 import {
   CAPABILITY_FIELDS,
+  type CapabilityFlag,
   ModelEditDialog,
   modelCapabilities,
   modelMaxInput,
@@ -76,11 +77,14 @@ const THINKING_OPTIONS: ReadonlyArray<{ value: LLMThinkingType; label: string }>
 
 const EFFORT_OPTIONS: ReadonlyArray<{ value: LLMReasoningEffort; label: string }> = [
   { value: "none", label: "none（无）" },
+  { value: "minimal", label: "minimal（最低）" },
   { value: "low", label: "low（低）" },
   { value: "medium", label: "medium（中）" },
   { value: "high", label: "high（高）" },
   { value: "xhigh", label: "xhigh（极高）" },
   { value: "max", label: "max（最高）" },
+  { value: "ultra", label: "ultra（超高）" },
+  { value: "persistent", label: "persistent（持续）" },
 ]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -98,13 +102,22 @@ function isDefaultModelInUse(caught: unknown): boolean {
   return caught instanceof ApiError && caught.code === "default_model_in_use"
 }
 
-/** Reads one capability provenance from the flat DTO or the nested mirror. */
-function capabilitySource(model: LLMModel, key: string): string | undefined {
-  const flat = (model as unknown as Record<string, unknown>)[`${key}_source`]
-  if (flat === "manual" || flat === "catalog") return flat
-  const capabilities = model.capabilities as unknown as Record<string, unknown> | undefined
-  const nested = capabilities?.[`${key}_source`]
-  return nested === "manual" || nested === "catalog" ? nested : undefined
+function effortOptions(model?: LLMModel) {
+  const levels = model?.capabilities?.reasoning_levels
+  const source = model?.supports_reasoning_source ?? model?.capabilities?.supports_reasoning_source
+  if (source && source !== "unknown" && model?.capabilities?.supports_reasoning === false)
+    return EFFORT_OPTIONS.slice(0, 1)
+  return EFFORT_OPTIONS.filter(
+    ({ value }) =>
+      value === "none" ||
+      (levels?.length
+        ? levels.includes(value)
+        : !["minimal", "ultra", "persistent"].includes(value)),
+  )
+}
+
+function capabilitySource(model: LLMModel, key: CapabilityFlag) {
+  return model[`${key}_source`] ?? model.capabilities?.[`${key}_source`]
 }
 
 /** Distinct capability fields that the backend kept as manual after a refresh. */
@@ -227,6 +240,12 @@ function ConfigFormDialog({
     (model) => !model.deprecated && model.status !== "disabled",
   )
   const defaultModelRequired = selectableModels.length > 0
+  const selectedModel = selectableModels.find((item) => item.id === defaultModelID)
+  const options = effortOptions(selectedModel)
+  const effectiveEffort = options.some((o) => o.value === reasoningEffort)
+    ? reasoningEffort
+    : "none"
+  const visionSource = selectedModel && capabilitySource(selectedModel, "supports_vision")
 
   // The "切换默认模型" recovery entry opens this dialog on the field the user
   // must change; focusing it also scrolls it into view in browsers.
@@ -300,7 +319,7 @@ function ConfigFormDialog({
       is_default: isDefault,
       status,
       thinking_type: thinkingType,
-      reasoning_effort: reasoningEffort,
+      reasoning_effort: effectiveEffort,
     }
     if (apiKey.length > 0) input.api_key = apiKey
     if (defaultModelID.trim().length > 0) {
@@ -353,7 +372,7 @@ function ConfigFormDialog({
       onClose={onClose}
       title={config ? "编辑 LLM 配置" : "新建 LLM 配置"}
       description="API Key 只写入、不回显；留空表示保持当前值。"
-      className="max-w-2xl"
+      className="max-h-[94dvh] max-w-[min(92vw,52rem)]! overflow-y-auto"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -460,16 +479,20 @@ function ConfigFormDialog({
             hint={
               thinkingType === "disabled"
                 ? "思考模式为禁用时强度固定为 none（运行时会拒绝组合）"
-                : undefined
+                : selectedModel?.capabilities?.reasoning_levels_source === "builtin"
+                  ? "档位来自内置目录，以网关实际支持为准"
+                  : selectedModel?.capabilities?.reasoning_levels_source === "catalog"
+                    ? "档位来自网关声明"
+                    : undefined
             }
           >
             <Select
               id="llm-reasoning-effort"
-              value={reasoningEffort}
+              value={effectiveEffort}
               disabled={thinkingType === "disabled"}
               onChange={(event) => setReasoningEffort(event.target.value as LLMReasoningEffort)}
             >
-              {EFFORT_OPTIONS.map((option) => (
+              {options.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -481,7 +504,17 @@ function ConfigFormDialog({
             label="默认模型"
             required={defaultModelRequired}
             error={defaultModelError ?? undefined}
-            hint={models.length === 0 ? "保存配置并刷新模型目录后可选" : "必须选择一个未下线的模型"}
+            hint={
+              models.length === 0
+                ? "保存配置并刷新模型目录后可选"
+                : visionSource === "unknown"
+                  ? "视觉能力未知，请在「管理模型」里探测或手动确认"
+                  : visionSource === "builtin"
+                    ? "内置目录推断支持视觉，建议实测"
+                    : visionSource === "probe"
+                      ? "视觉能力已实测"
+                      : "必须选择一个未下线的模型"
+            }
           >
             <Select
               id="llm-default-model"
@@ -489,7 +522,11 @@ function ConfigFormDialog({
               disabled={models.length === 0}
               aria-invalid={defaultModelError !== null}
               onChange={(event) => {
-                setDefaultModelID(event.target.value)
+                const id = event.target.value
+                setDefaultModelID(id)
+                const available = effortOptions(models.find((item) => item.id === id))
+                if (!available.some((option) => option.value === reasoningEffort))
+                  setReasoningEffort("none")
                 setDefaultModelError(null)
               }}
             >
@@ -1116,9 +1153,16 @@ export function LLMSettings() {
                                   {model.source === "manual" ? "来源：手工" : "来源：上游目录"}
                                 </Badge>
                                 <Badge tone={manualParams ? "warning" : "neutral"}>
-                                  {manualParams ? "参数：手工" : "参数：上游目录"}
+                                  {manualParams
+                                    ? "参数：手工"
+                                    : model.capabilities?.builtin_window
+                                      ? "窗口：内置目录"
+                                      : "参数：上游目录"}
                                 </Badge>
                                 {model.deprecated ? <Badge tone="danger">已下线</Badge> : null}
+                                {capabilitySource(model, "supports_vision") === "unknown" ? (
+                                  <Badge tone="neutral">视觉待确认</Badge>
+                                ) : null}
                                 {capabilities.supports_tools ? (
                                   <Badge tone="success">工具</Badge>
                                 ) : null}

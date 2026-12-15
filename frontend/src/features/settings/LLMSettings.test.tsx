@@ -455,6 +455,80 @@ describe("LLMSettings", () => {
     expect(within(dialog).queryByRole("option", { name: "OpenAI 兼容" })).toBeNull()
   })
 
+  it("limits effort choices to the selected model and clears incompatible levels", async () => {
+    installFetch((url) => {
+      if (url.pathname === "/api/admin/llm/configs")
+        return jsonResponse({ data: [canonicalConfig] })
+      if (url.pathname === "/api/admin/llm/models")
+        return jsonResponse({
+          data: [
+            {
+              ...reasoningModel,
+              supports_vision_source: "builtin",
+              supports_vision: true,
+              capabilities: {
+                ...reasoningModel.capabilities,
+                reasoning_levels: ["high", "ultra", "persistent"],
+              },
+            },
+            { ...plainModel, supports_vision_source: "unknown" },
+          ],
+        })
+      return jsonResponse({ data: [] })
+    })
+    render(<LLMSettings />)
+    await screen.findByTestId("llm-config-7003")
+    fireEvent.click(within(configCard("7003")).getByRole("button", { name: "编辑" }))
+    const dialog = within(screen.getByRole("dialog"))
+    expect(dialog.getByText(/内置目录推断支持视觉/)).toBeVisible()
+    const effort = dialog.getByLabelText("思考强度")
+    expect(
+      within(effort)
+        .getAllByRole("option")
+        .map((o) => o.getAttribute("value")),
+    ).toEqual(["none", "high", "ultra", "persistent"])
+    fireEvent.change(effort, { target: { value: "ultra" } })
+    fireEvent.change(dialog.getByLabelText("默认模型"), { target: { value: plainModel.id } })
+    expect(effort).toHaveValue("none")
+    expect(dialog.getByText(/视觉能力未知/)).toBeVisible()
+  })
+
+  it("runs probes only on demand and shows verified and uncertain results separately", async () => {
+    let probes = 0
+    installFetch((url, init) => {
+      if (url.pathname === "/api/admin/llm/configs") return jsonResponse({ data: [config] })
+      if (url.pathname === "/api/admin/llm/models") return jsonResponse({ data: [editableModel] })
+      if (
+        url.pathname === "/api/admin/llm/configs/7001/models/8010/probe" &&
+        method(init) === "POST"
+      ) {
+        probes++
+        return jsonResponse({
+          data: {
+            model: {
+              ...editableModel,
+              supports_vision: true,
+              supports_vision_source: "probe",
+              capabilities: { ...editableModel.capabilities, supports_vision: true },
+            },
+            checks: { vision: "verified", tools: "error", reasoning: "inconclusive" },
+          },
+        })
+      }
+      return jsonResponse({ data: [] })
+    })
+    render(<LLMSettings />)
+    await screen.findByTestId("llm-config-7001")
+    await openModelDirectory()
+    const dialog = within(await openModelEditor())
+    expect(probes).toBe(0)
+    fireEvent.click(dialog.getByRole("button", { name: "一键探测能力" }))
+    expect(await dialog.findByText(/视觉通过 · 工具请求失败 · 推理未确认/)).toBeVisible()
+    expect(dialog.getByLabelText("支持视觉")).toBeChecked()
+    expect(dialog.getByText("实测通过")).toBeVisible()
+    expect(probes).toBe(1)
+  })
+
   it("edits thinking settings and the default model", async () => {
     installFetch((url, init) => {
       if (url.pathname === "/api/admin/llm/configs" && method(init) === "GET") {
