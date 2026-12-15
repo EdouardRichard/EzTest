@@ -115,7 +115,7 @@ export function ProfileEditor({ profileKey, tools, models, onClose, onSaved }: P
       onClose={onClose}
       title={detail === null ? `编辑 ${profileKey}` : `编辑 ${detail.profile.name}`}
       description="只编辑 model / budgets / allowed_tools 与提示词；保存后下一次 run 生效。"
-      className="max-w-4xl"
+      className="max-w-[min(92vw,72rem)]!"
     >
       {loading && detail === null ? (
         <LoadingCard label="正在加载 profile 配置…" />
@@ -183,14 +183,14 @@ export function ProfileEditor({ profileKey, tools, models, onClose, onSaved }: P
               </div>
             </div>
 
-            <fieldset className="space-y-1">
+            <fieldset className="min-w-0 space-y-1">
               <legend className="text-[11px] text-muted-foreground">
                 允许的工具（来自工具目录，保存时为完整覆盖）
               </legend>
               {toolOptions.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground">工具目录为空。</p>
               ) : (
-                <div className="grid max-h-40 grid-cols-1 gap-1 overflow-y-auto rounded-md border border-border bg-card p-2 sm:grid-cols-2">
+                <div className="grid max-h-40 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-3 gap-y-1 overflow-y-auto rounded-md border border-border bg-card p-2">
                   {toolOptions.map((tool) => (
                     <label
                       key={tool.name}
@@ -202,9 +202,9 @@ export function ProfileEditor({ profileKey, tools, models, onClose, onSaved }: P
                         data-testid={`agent-center-tool-${tool.name}`}
                         checked={allowedTools.includes(tool.name)}
                         onChange={() => toggleTool(tool.name)}
-                        className="mt-0.5 size-3.5"
+                        className="mt-0.5 size-3.5 shrink-0"
                       />
-                      <span className="font-mono">{tool.name}</span>
+                      <span className="font-mono wrap-anywhere">{tool.name}</span>
                     </label>
                   ))}
                 </div>
