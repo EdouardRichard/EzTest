@@ -47,6 +47,7 @@ func (p *VersionProvider) Items(ctx context.Context, _ platform.Actor) ([]worksp
 	items := make([]workspaceapp.TodoItem, 0, len(drafts)+len(pending))
 	for _, hit := range drafts {
 		items = append(items, workspaceapp.TodoItem{
+			ID:           hit.ID,
 			Kind:         hit.Kind,
 			Title:        hit.Title,
 			VersionID:    hit.VersionID,
@@ -59,6 +60,7 @@ func (p *VersionProvider) Items(ctx context.Context, _ platform.Actor) ([]worksp
 	}
 	for _, hit := range pending {
 		items = append(items, workspaceapp.TodoItem{
+			ID:           hit.ID,
 			Kind:         hit.Kind,
 			Title:        hit.Title,
 			VersionID:    hit.VersionID,

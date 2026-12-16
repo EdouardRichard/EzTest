@@ -9,11 +9,10 @@ import (
 	"github.com/EdouardRichard/EzTest/backend/internal/platform"
 )
 
-// TodoItem is the workspace projection of one pending-work item. Its fields are
-// exactly the TodoItem contract fields (spec §4.3.2); ID is deliberately not
-// exposed, so providers keep their owning rows private and the feed stays
-// read-only.
+// TodoItem is one pending-work item. The source ID is unique within Kind;
+// design_pending aggregates by version and uses the version ID.
 type TodoItem struct {
+	ID           int64
 	Kind         string
 	Title        string
 	VersionID    int64

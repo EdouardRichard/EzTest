@@ -506,6 +506,9 @@ func responsesUsageMap(usage *responsesUsage) map[string]int {
 	if result["total_tokens"] == 0 {
 		result["total_tokens"] = usage.InputTokens + usage.OutputTokens
 	}
+	if usage.Details.ReasoningTokens > 0 {
+		result["reasoning_tokens"] = usage.Details.ReasoningTokens
+	}
 	var cachedTokens *int
 	switch {
 	case usage.InputTokensDetails != nil:
@@ -756,6 +759,9 @@ type responsesContentPart struct {
 }
 
 type responsesUsage struct {
+	Details struct {
+		ReasoningTokens int `json:"reasoning_tokens"`
+	} `json:"output_tokens_details"`
 	InputTokens  int `json:"input_tokens"`
 	OutputTokens int `json:"output_tokens"`
 	TotalTokens  int `json:"total_tokens"`

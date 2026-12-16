@@ -30,6 +30,7 @@ type Service interface {
 	RefreshModels(ctx context.Context, id int64, actorID int64) ([]llm.Model, error)
 	AddModel(ctx context.Context, configID int64, input llmapp.ModelInput, actorID int64) (llm.Model, error)
 	UpdateModel(ctx context.Context, configID, modelID int64, patch llmapp.ModelPatch, actorID int64) (llm.Model, error)
+	ProbeModel(ctx context.Context, configID, modelID, actorID int64) (llmapp.ProbeResult, error)
 	ResetModelParams(ctx context.Context, configID, modelID, actorID int64) (llm.Model, error)
 	DeleteModel(ctx context.Context, modelID int64, actorID int64) error
 	ListModels(ctx context.Context) ([]llm.Model, error)
@@ -268,6 +269,29 @@ func (h *Handler) UpdateModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, toModelDTO(model))
+}
+
+func (h *Handler) ProbeModel(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := requireActor(w, r)
+	if !ok {
+		return
+	}
+	configID, err := pathID(r, "id", "id")
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	modelID, err := pathID(r, "modelId", "model_id")
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	result, err := h.svc.ProbeModel(r.Context(), configID, modelID, actorID)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]any{"model": toModelDTO(result.Model), "checks": result.Checks})
 }
 
 // ResetModelParams POST /api/admin/llm/configs/{id}/models/{modelId}/reset-params.

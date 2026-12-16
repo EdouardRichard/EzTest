@@ -304,6 +304,36 @@ describe("DesignTab", () => {
     expect(await screen.findByText("该需求下没有可确认的 draft 用例")).toBeInTheDocument()
   })
 
+  it.each([
+    ["judgment_failed", "judge_unavailable", "自动评审次数已达上限", "人工决断"],
+    ["judgment_failed", "escalated_fail", "自动修改次数已达上限", "重新评审"],
+    ["judgment_pending", "pending", "尚未完成评审", "等待裁判完成评审"],
+    ["judgment_pending", "reworking", "正在修改", "等待裁判完成评审"],
+  ])("localizes the confirmation alert for %s / %s", async (code, state, reason, action) => {
+    api.confirmCases.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code,
+        message: "case 123 cannot be confirmed: 检查失败",
+        details: {
+          case_id: "123",
+          review_state: state,
+          next_action: "review the judge report",
+        },
+        requestId: "req_confirm",
+      }),
+    )
+    render(<DesignTab versionId="2001" />)
+    fireEvent.click(await screen.findByTestId("btn-confirm-requirement-6001"))
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("用例 #123")
+    expect(alert).toHaveTextContent(reason)
+    expect(alert).toHaveTextContent(action)
+    expect(alert).toHaveTextContent("req_confirm")
+    expect(alert).not.toHaveTextContent(/cannot be confirmed|review the judge report/)
+  })
+
   it("opens the export format dialog from the toolbar", async () => {
     render(<DesignTab versionId="2001" />)
     await screen.findByTestId("export-cases")

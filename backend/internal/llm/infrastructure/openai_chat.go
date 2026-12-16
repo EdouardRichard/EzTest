@@ -527,6 +527,9 @@ func chatUsageMap(usage *chatCompletionUsage) map[string]int {
 		// bookkeeping that overlaps prompt_tokens).
 		result["total_tokens"] = usage.PromptTokens + usage.CompletionTokens
 	}
+	if usage.Details.ReasoningTokens > 0 {
+		result["reasoning_tokens"] = usage.Details.ReasoningTokens
+	}
 	var cachedTokens *int
 	switch {
 	case usage.PromptTokensDetails != nil:
@@ -767,6 +770,9 @@ type chatCompletionPayload struct {
 // counters are optional and protocol-specific; pointers keep "reported zero"
 // distinct from "not reported".
 type chatCompletionUsage struct {
+	Details struct {
+		ReasoningTokens int `json:"reasoning_tokens"`
+	} `json:"completion_tokens_details"`
 	PromptTokens     int `json:"prompt_tokens"`
 	CompletionTokens int `json:"completion_tokens"`
 	TotalTokens      int `json:"total_tokens"`

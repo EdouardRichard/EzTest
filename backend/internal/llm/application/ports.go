@@ -10,6 +10,8 @@ import (
 
 // RemoteModel is one model reported by an OpenAI-compatible upstream.
 type RemoteModel struct {
+	// Metadata distinguishes an omitted capability from an explicit false.
+	Metadata            *llm.Capabilities
 	ID                  string
 	ContextWindow       int
 	MaxOutput           int

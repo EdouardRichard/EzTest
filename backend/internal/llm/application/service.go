@@ -179,7 +179,8 @@ func (s *Service) RefreshModels(ctx context.Context, id int64, actorID int64) ([
 		if name == "" {
 			continue
 		}
-		window := item.ContextWindow
+		inferred := resolveCatalog(item)
+		window := inferred.ContextWindow
 		output := item.MaxOutput
 		windowSource := llm.SourceCatalog
 		outputSource := llm.SourceCatalog
@@ -205,16 +206,11 @@ func (s *Service) RefreshModels(ctx context.Context, id int64, actorID int64) ([
 		// Capability booleans merge per field: an administrator's manual value
 		// survives the refresh, a catalog-sourced one follows the upstream
 		// (S-02). The numeric parameters keep their own existing merge above.
-		capabilities := mergeRefreshedCapabilities(previous, llm.Capabilities{
-			SupportsTools:       item.SupportsTools,
-			SupportsVision:      item.SupportsVision,
-			SupportsReasoning:   item.SupportsReasoning,
-			SupportsPromptCache: item.SupportsPromptCache,
-		})
+		capabilities := mergeRefreshedCapabilities(previous, inferred)
 		// Legacy mirrors stay in sync with the effective values, while the
 		// catalog_* keys keep the raw upstream values for reset.
 		capabilities.ContextWindow = window
-		capabilities.CatalogContextWindow = item.ContextWindow
+		capabilities.CatalogContextWindow = inferred.ContextWindow
 		capabilities.CatalogMaxOutput = item.MaxOutput
 		models = append(models, llm.Model{
 			ID:             s.ids.Next(),
@@ -795,35 +791,24 @@ func validateRefreshedDefaultModel(cfg llm.Config, existing, refreshed []llm.Mod
 	return nil
 }
 
-// mergeRefreshedCapabilities merges one upstream capability set into the stored
-// row: manual-sourced booleans keep the administrator's value, every other
-// field follows the upstream and is recorded as catalog. previous is nil for a
-// brand-new model.
-func mergeRefreshedCapabilities(previous *llm.Model, upstream llm.Capabilities) llm.Capabilities {
-	merged := upstream
-	merged.SupportsToolsSource = llm.SourceCatalog
-	merged.SupportsVisionSource = llm.SourceCatalog
-	merged.SupportsReasoningSource = llm.SourceCatalog
-	merged.SupportsPromptCacheSource = llm.SourceCatalog
+// Manual corrections and verified results survive a directory refresh.
+func mergeRefreshedCapabilities(previous *llm.Model, merged llm.Capabilities) llm.Capabilities {
 	if previous == nil {
 		return merged
 	}
 	stored := previous.EffectiveCapabilities()
-	if stored.SupportsToolsSource == llm.SourceManual {
-		merged.SupportsTools = stored.SupportsTools
-		merged.SupportsToolsSource = llm.SourceManual
+	keep := func(source string) bool { return source == llm.SourceManual || source == llm.SourceProbe }
+	if keep(stored.SupportsToolsSource) {
+		merged.SupportsTools, merged.SupportsToolsSource = stored.SupportsTools, stored.SupportsToolsSource
 	}
-	if stored.SupportsVisionSource == llm.SourceManual {
-		merged.SupportsVision = stored.SupportsVision
-		merged.SupportsVisionSource = llm.SourceManual
+	if keep(stored.SupportsVisionSource) {
+		merged.SupportsVision, merged.SupportsVisionSource = stored.SupportsVision, stored.SupportsVisionSource
 	}
-	if stored.SupportsReasoningSource == llm.SourceManual {
-		merged.SupportsReasoning = stored.SupportsReasoning
-		merged.SupportsReasoningSource = llm.SourceManual
+	if keep(stored.SupportsReasoningSource) {
+		merged.SupportsReasoning, merged.SupportsReasoningSource = stored.SupportsReasoning, stored.SupportsReasoningSource
 	}
-	if stored.SupportsPromptCacheSource == llm.SourceManual {
-		merged.SupportsPromptCache = stored.SupportsPromptCache
-		merged.SupportsPromptCacheSource = llm.SourceManual
+	if keep(stored.SupportsPromptCacheSource) {
+		merged.SupportsPromptCache, merged.SupportsPromptCacheSource = stored.SupportsPromptCache, stored.SupportsPromptCacheSource
 	}
 	return merged
 }

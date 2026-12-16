@@ -6,6 +6,9 @@ import "time"
 const (
 	SourceCatalog = "catalog"
 	SourceManual  = "manual"
+	SourceBuiltin = "builtin"
+	SourceProbe   = "probe"
+	SourceUnknown = "unknown"
 
 	ModelStatusActive   = "active"
 	ModelStatusDisabled = "disabled"
@@ -33,11 +36,14 @@ const (
 // administrator has overridden the legacy columns; no dedicated migration
 // columns are added (llm_0004 only carries the source markers).
 type Capabilities struct {
-	SupportsTools       bool `json:"supports_tools"`
-	SupportsVision      bool `json:"supports_vision"`
-	SupportsReasoning   bool `json:"supports_reasoning"`
-	SupportsPromptCache bool `json:"supports_prompt_cache"`
-	// Capability provenance. Values are SourceCatalog or SourceManual; empty
+	ReasoningLevels       []string `json:"reasoning_levels,omitempty"`
+	ReasoningLevelsSource string   `json:"reasoning_levels_source,omitempty"`
+	BuiltinWindow         bool     `json:"builtin_window,omitempty"`
+	SupportsTools         bool     `json:"supports_tools"`
+	SupportsVision        bool     `json:"supports_vision"`
+	SupportsReasoning     bool     `json:"supports_reasoning"`
+	SupportsPromptCache   bool     `json:"supports_prompt_cache"`
+	// Capability provenance. Independent of the model row source. Empty
 	// values are normalized by EffectiveCapabilities.
 	SupportsToolsSource       string `json:"supports_tools_source,omitempty"`
 	SupportsVisionSource      string `json:"supports_vision_source,omitempty"`
@@ -104,8 +110,8 @@ func effectiveCapabilitySource(source, modelSource string) string {
 	switch source {
 	case SourceManual:
 		return SourceManual
-	case SourceCatalog:
-		return SourceCatalog
+	case SourceCatalog, SourceBuiltin, SourceUnknown, SourceProbe:
+		return source
 	}
 	if modelSource == SourceManual {
 		return SourceManual

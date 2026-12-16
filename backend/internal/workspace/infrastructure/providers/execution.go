@@ -54,6 +54,7 @@ func (p *ExecutionProvider) Items(ctx context.Context, viewer platform.Actor) ([
 func appendExecutionHits(items []workspaceapp.TodoItem, hits []executionapp.TodoHit) []workspaceapp.TodoItem {
 	for _, hit := range hits {
 		items = append(items, workspaceapp.TodoItem{
+			ID:           hit.ID,
 			Kind:         hit.Kind,
 			Title:        hit.Title,
 			VersionID:    hit.VersionID,

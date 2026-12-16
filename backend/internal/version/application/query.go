@@ -47,6 +47,7 @@ type SearchHit struct {
 // TodoHit is one pending-work item of the workspace todo feed. ExpiresAt is
 // only set by sources with a deadline (human requests).
 type TodoHit struct {
+	ID           int64
 	Kind         string
 	Title        string
 	VersionID    int64
@@ -242,6 +243,7 @@ func (s *QueryService) ListPendingDesignVersions(ctx context.Context) ([]TodoHit
 			continue
 		}
 		items = append(items, TodoHit{
+			ID:           row.VersionID,
 			Kind:         TodoKindDesignPending,
 			Title:        fmt.Sprintf("%d 条待设计", row.PendingCount),
 			VersionID:    row.VersionID,
@@ -266,6 +268,7 @@ func (s *QueryService) ListDraftRequirements(ctx context.Context, limit int) ([]
 	items := make([]TodoHit, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, TodoHit{
+			ID:           row.ID,
 			Kind:         TodoKindRequirementConfirmation,
 			Title:        row.Title,
 			VersionID:    row.VersionID,

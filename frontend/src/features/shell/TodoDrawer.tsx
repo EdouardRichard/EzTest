@@ -4,6 +4,7 @@ import { Bell, ChevronDown, ChevronRight, RefreshCw, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 
 import { Badge, type BadgeTone } from "@/components/ui/Badge"
 import { Button } from "@/components/ui/Button"
@@ -26,6 +27,7 @@ export type TodoKind =
 export type TodoSeverity = "major" | "warning" | "info"
 
 export type TodoItem = {
+  id: string
   kind: TodoKind
   title: string
   version_id: string
@@ -212,7 +214,7 @@ export function TodoDrawer({ open, onClose, state }: TodoDrawerProps) {
   const todo = state ?? internal
   const [collapsed, setCollapsed] = useState<ReadonlySet<TodoKind>>(new Set())
 
-  if (!open) return null
+  if (!open || typeof document === "undefined") return null
 
   const snapshot = todo.snapshot
   const counts = snapshot?.counts ?? emptyCounts()
@@ -234,7 +236,8 @@ export function TodoDrawer({ open, onClose, state }: TodoDrawerProps) {
     })
   }
 
-  return (
+  // The topbar's backdrop filter would confine a fixed overlay to the header.
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <button
         type="button"
@@ -249,7 +252,7 @@ export function TodoDrawer({ open, onClose, state }: TodoDrawerProps) {
         data-testid="todo-drawer"
         className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-border bg-card text-card-foreground shadow-2xl"
       >
-        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <Bell className="size-3.5" aria-hidden="true" />
@@ -275,7 +278,7 @@ export function TodoDrawer({ open, onClose, state }: TodoDrawerProps) {
           </div>
         </header>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 wrap-anywhere">
           {snapshot === null && todo.loading ? (
             <LoadingCard label="正在加载待办…" />
           ) : todo.error !== null ? (
@@ -315,7 +318,7 @@ export function TodoDrawer({ open, onClose, state }: TodoDrawerProps) {
                     <ul data-testid={`todo-items-${kind}`} className="space-y-2">
                       {groupItems.map((item, index) => (
                         <li
-                          key={`${item.kind}-${item.version_id}-${item.created_at}-${item.url}`}
+                          key={`${item.kind}-${item.id}`}
                           data-testid={`todo-item-${kind}-${index}`}
                           className="rounded-lg border border-border bg-card px-3 py-2"
                         >
@@ -349,7 +352,8 @@ export function TodoDrawer({ open, onClose, state }: TodoDrawerProps) {
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

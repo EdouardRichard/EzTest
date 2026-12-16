@@ -61,6 +61,7 @@ const CANCELLABLE: ReadonlySet<JobStatus> = new Set<JobStatus>(["open", "claimed
  * in the user's language and keeps the raw cause in the tooltip (D-04).
  */
 const FAILURE_REASON: Record<string, string> = {
+  conversation_busy: "收到这条消息时，上一轮对话尚未结束。请在上一轮结束后重新发送。",
   invalid_work_type:
     "旧版设计轮次作业已停用，该作业不会影响已生成用例，也无需重试；请让 AI 重新执行设计以生成用例。",
   llm_capability_mismatch:

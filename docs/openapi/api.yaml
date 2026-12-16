@@ -1601,6 +1601,42 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/Internal'
+  /api/admin/llm/configs/{id}/models/{modelId}/probe:
+    post:
+      tags: [AdminLLM]
+      operationId: probeLLMModel
+      summary: 探测模型视觉、工具和推理能力（admin）
+      description: 向当前网关发送合成样本，可能产生费用。只记录有证据的能力，不覆盖手动设置。
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - $ref: '#/components/parameters/ModelID'
+      responses:
+        '200':
+          description: 实测状态与生效的模型能力
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [model, checks]
+                    properties:
+                      model: {$ref: '#/components/schemas/LLMModel'}
+                      checks:
+                        type: object
+                        required: [vision, tools, reasoning]
+                        properties:
+                          vision: {type: string, enum: [verified, error, inconclusive]}
+                          tools: {type: string, enum: [verified, error, inconclusive]}
+                          reasoning: {type: string, enum: [verified, error, inconclusive]}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '500': {$ref: '#/components/responses/Internal'}
   /api/admin/llm/configs/{id}/models/{modelId}/reset-params:
     post:
       tags: [AdminLLM]
@@ -11679,7 +11715,7 @@ components:
           description: 0.2.1 思考模式；缺省/历史行为 auto
         reasoning_effort:
           type: string
-          enum: [none, low, medium, high, xhigh, max]
+          enum: [none, minimal, low, medium, high, xhigh, max, ultra, persistent]
           description: 0.2.1 推理强度；与 thinking_type 独立；缺省 none
         default_model_id:
           type: string
@@ -11753,6 +11789,11 @@ components:
           description: 0.2.1 结构化能力集（读取时与 legacy supports_* 列合并）
           required: [supports_tools, supports_vision, supports_reasoning, context_window, supports_prompt_cache]
           properties:
+            reasoning_levels:
+              type: array
+              items: {type: string}
+            reasoning_levels_source: {type: string, enum: [catalog, builtin]}
+            builtin_window: {type: boolean}
             supports_tools:
               type: boolean
             supports_vision:
@@ -11766,16 +11807,16 @@ components:
               type: boolean
         supports_tools_source:
           type: string
-          enum: [catalog, manual]
+          enum: [catalog, manual, builtin, probe, unknown]
         supports_vision_source:
           type: string
-          enum: [catalog, manual]
+          enum: [catalog, manual, builtin, probe, unknown]
         supports_reasoning_source:
           type: string
-          enum: [catalog, manual]
+          enum: [catalog, manual, builtin, probe, unknown]
         supports_prompt_cache_source:
           type: string
-          enum: [catalog, manual]
+          enum: [catalog, manual, builtin, probe, unknown]
         deprecated:
           type: boolean
           description: 已下线模型保留展示并标 true；不参与默认模型解析/派发（0.2.1 刷新不静默删除）
@@ -12415,7 +12456,7 @@ components:
           default: auto
         reasoning_effort:
           type: string
-          enum: [none, low, medium, high, xhigh, max]
+          enum: [none, minimal, low, medium, high, xhigh, max, ultra, persistent]
           default: none
         default_model_id:
           type: string
@@ -12464,7 +12505,7 @@ components:
           enum: [auto, enabled, disabled]
         reasoning_effort:
           type: string
-          enum: [none, low, medium, high, xhigh, max]
+          enum: [none, minimal, low, medium, high, xhigh, max, ultra, persistent]
         default_model_id:
           type: string
           pattern: '^([0-9]+)?$'
@@ -17020,8 +17061,12 @@ components:
 
     TodoItem:
       type: object
-      required: [kind, title, version_id, version_title, severity, created_at, url]
+      required: [id, kind, title, version_id, version_title, severity, created_at, url]
       properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
+          description: 待办来源记录的十进制 ID，与 kind 共同标识一条待办。待设计按版本汇总，使用版本 ID。
         kind:
           type: string
           enum:

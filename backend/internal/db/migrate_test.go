@@ -110,6 +110,7 @@ func TestOrderCoversEverySQLFile(t *testing.T) {
 		"version_0019_v024_g_waiver.sql",
 		"delivery_0007_v024_g_display_fingerprint.sql",
 		"execution_0017_v024_h_drop_human_other.sql",
+		"llm_0005_reasoning_levels.sql",
 	}
 	tail := migrations[len(migrations)-len(wantTail):]
 	for i, want := range wantTail {

@@ -37,6 +37,7 @@ func (p *DesignProvider) Items(ctx context.Context, _ platform.Actor) ([]workspa
 	items := make([]workspaceapp.TodoItem, 0, len(hits))
 	for _, hit := range hits {
 		items = append(items, workspaceapp.TodoItem{
+			ID:           hit.ID,
 			Kind:         hit.Kind,
 			Title:        hit.Title,
 			VersionID:    hit.VersionID,

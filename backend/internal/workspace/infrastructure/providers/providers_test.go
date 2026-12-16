@@ -168,7 +168,7 @@ func TestVersionProviderAggregatesDraftRequirementsAndPendingDesign(t *testing.T
 	if reader.draftLimit != workspaceapp.MaxLimit {
 		t.Fatalf("draft limit = %d, want %d", reader.draftLimit, workspaceapp.MaxLimit)
 	}
-	if items[0].Kind != workspaceapp.KindRequirementConfirmation || items[0].Title != "需求 A" {
+	if items[0].ID != 4001 || items[0].Kind != workspaceapp.KindRequirementConfirmation || items[0].Title != "需求 A" {
 		t.Fatalf("requirement item = %+v", items[0])
 	}
 	if items[0].VersionID != 2001 || items[0].VersionTitle != "订单中心" ||
@@ -176,7 +176,7 @@ func TestVersionProviderAggregatesDraftRequirementsAndPendingDesign(t *testing.T
 		!items[0].CreatedAt.Equal(createdAt) {
 		t.Fatalf("requirement item = %+v, want version context, deep link and createdAt", items[0])
 	}
-	if items[1].Kind != workspaceapp.KindDesignPending || items[1].Title != "2 条待设计" ||
+	if items[1].ID != 2001 || items[1].Kind != workspaceapp.KindDesignPending || items[1].Title != "2 条待设计" ||
 		items[1].URL != "/versions/2001?tab=design" {
 		t.Fatalf("pending design item = %+v", items[1])
 	}
@@ -210,7 +210,7 @@ func TestDesignProviderProjectsDraftCases(t *testing.T) {
 	if reader.draftLimit != workspaceapp.MaxLimit {
 		t.Fatalf("limit = %d, want %d", reader.draftLimit, workspaceapp.MaxLimit)
 	}
-	if items[0].Kind != workspaceapp.KindCaseConfirmation || items[0].Title != "用例 A" ||
+	if items[0].ID != 4101 || items[0].Kind != workspaceapp.KindCaseConfirmation || items[0].Title != "用例 A" ||
 		items[0].URL != "/versions/2001?tab=design&case=4101" ||
 		!items[0].CreatedAt.Equal(createdAt) {
 		t.Fatalf("case item = %+v", items[0])
@@ -245,7 +245,7 @@ func TestDeliveryProviderProjectsOpenIssues(t *testing.T) {
 	if reader.openLimit != workspaceapp.MaxLimit {
 		t.Fatalf("limit = %d, want %d", reader.openLimit, workspaceapp.MaxLimit)
 	}
-	if items[0].Kind != workspaceapp.KindIssueConfirmation || items[0].Severity != workspaceapp.SeverityInfo ||
+	if items[0].ID != 4201 || items[0].Kind != workspaceapp.KindIssueConfirmation || items[0].Severity != workspaceapp.SeverityInfo ||
 		items[0].URL != "/versions/2001?tab=issues&issue=4201" {
 		t.Fatalf("issue item = %+v", items[0])
 	}
@@ -291,10 +291,10 @@ func TestExecutionProviderAdminIncludesTakeoverAndDeadWorkItems(t *testing.T) {
 	if reader.deadCalls != 1 {
 		t.Fatalf("dead calls = %d, want 1 for an admin", reader.deadCalls)
 	}
-	if items[0].Kind != workspaceapp.KindHumanRequest || items[0].ExpiresAt == nil {
+	if items[0].ID != 4301 || items[0].Kind != workspaceapp.KindHumanRequest || items[0].ExpiresAt == nil {
 		t.Fatalf("human item = %+v, want kind and expiry", items[0])
 	}
-	if items[2].Kind != workspaceapp.KindDeadWorkItem || items[2].Severity != workspaceapp.SeverityMajor {
+	if items[2].ID != 4401 || items[2].Kind != workspaceapp.KindDeadWorkItem || items[2].Severity != workspaceapp.SeverityMajor {
 		t.Fatalf("dead item = %+v", items[2])
 	}
 }

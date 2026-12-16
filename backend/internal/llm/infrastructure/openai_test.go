@@ -323,3 +323,17 @@ func TestOpenAIRejectsInvalidBaseURL(t *testing.T) {
 		t.Fatal("invalid base URL accepted")
 	}
 }
+
+func TestModelMetadataDistinguishesUnknownAndDenied(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"models":[{"slug":"gpt-6.3-astra"},{"slug":"custom","supports_vision":false,"input_modalities":["image"],"capabilities":{"function_calling":true},"supported_reasoning_levels":[{"effort":"ultra"},"high","bad","high"]},{"slug":"third","capabilities":{"input_modalities":["text","image"]}}]}`)
+	}))
+	defer server.Close()
+	rows, err := llminfra.NewClient().ListModels(context.Background(), openAITestConfig(server.URL))
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("%v %+v", err, rows)
+	}
+	if rows[0].Metadata.SupportsVisionSource != "unknown" || rows[1].SupportsVision || rows[1].Metadata.SupportsVisionSource != "catalog" || !rows[1].SupportsTools || !rows[1].SupportsReasoning || len(rows[1].Metadata.ReasoningLevels) != 2 || !rows[2].SupportsVision {
+		t.Fatalf("unexpected metadata: %+v", rows)
+	}
+}

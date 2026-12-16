@@ -17,7 +17,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => {
 
 import { ApiError } from "@/lib/api-client"
 
-import { TodoDrawer, TodoDrawerButton } from "./TodoDrawer"
+import { TodoDrawer, TodoDrawerButton, type TodoItem } from "./TodoDrawer"
 
 const ADMIN: AuthUser = {
   id: "9001",
@@ -44,8 +44,9 @@ const counts = {
   dead_work_item: 6,
 }
 
-const items = [
+const items: TodoItem[] = [
   {
+    id: "4301",
     kind: "human_request",
     title: "登录接管请求",
     version_id: "2001",
@@ -56,6 +57,7 @@ const items = [
     url: "/versions/2001?tab=execution",
   },
   {
+    id: "2001",
     kind: "design_pending",
     title: "4 条待设计",
     version_id: "2001",
@@ -66,6 +68,7 @@ const items = [
     url: "/versions/2001?tab=design",
   },
   {
+    id: "5001",
     kind: "issue_confirmation",
     title: "支付回调偶发超时",
     version_id: "2001",
@@ -76,6 +79,7 @@ const items = [
     url: "/versions/2001?tab=issues&issue=5001",
   },
   {
+    id: "4001",
     kind: "requirement_confirmation",
     title: "支持部分退款",
     version_id: "2001",
@@ -86,6 +90,7 @@ const items = [
     url: "/versions/2001?tab=requirements&requirement=4001",
   },
   {
+    id: "4101",
     kind: "case_confirmation",
     title: "退款 T+1 到账",
     version_id: "2001",
@@ -96,6 +101,7 @@ const items = [
     url: "/versions/2001?tab=design&case=4101",
   },
   {
+    id: "4401",
     kind: "dead_work_item",
     title: "执行死任务",
     version_id: "2001",
@@ -173,17 +179,58 @@ describe("TodoDrawer", () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it("opens the global entry and endpoint without a version context", async () => {
-    render(<TodoDrawerButton versionId={null} />)
+  it("opens the global drawer outside the filtered topbar and closes it from the backdrop", async () => {
+    render(
+      <header className="sticky top-0 h-14 backdrop-blur">
+        <TodoDrawerButton versionId={null} />
+      </header>,
+    )
 
     const trigger = await screen.findByTestId("todo-drawer-trigger")
     expect(trigger).toHaveTextContent("27")
     fireEvent.click(trigger)
 
     const drawer = await screen.findByRole("dialog", { name: "待办" })
+    const backdrop = screen.getByRole("button", { name: "关闭待办遮罩" })
+    expect(drawer.closest("header")).toBeNull()
+    expect(backdrop.closest("header")).toBeNull()
     expect(within(drawer).getByTestId("todo-group-human_request")).toBeInTheDocument()
     expect(client.apiGet).toHaveBeenCalledTimes(1)
     expect(client.apiGet).toHaveBeenCalledWith("/api/todos?limit=50")
+
+    fireEvent.click(backdrop)
+    expect(drawer).not.toBeInTheDocument()
+    expect(backdrop).not.toBeInTheDocument()
+  })
+
+  it("keeps same-second jobs distinct and attached to their IDs after a refresh", () => {
+    const jobs = Array.from({ length: 7 }, (_, index) => ({
+      ...items[5],
+      id: `39000000000000000${index}`,
+    }))
+    const renderJobs = (rows: TodoItem[]) => (
+      <TodoDrawer
+        open
+        onClose={vi.fn()}
+        state={{
+          snapshot: { items: rows, counts: { ...counts, dead_work_item: rows.length } },
+          error: null,
+          loading: false,
+          reload: vi.fn(),
+        }}
+      />
+    )
+    const view = render(renderJobs(jobs))
+    const rows = () => screen.getAllByTestId(/^todo-item-dead_work_item-/)
+    const original = rows()
+    expect(original).toHaveLength(7)
+
+    view.rerender(renderJobs([...jobs].reverse()))
+    const updated = rows()
+    expect(updated).toHaveLength(7)
+    for (const [index, row] of updated.entries()) {
+      expect(row).toBe(original[original.length - 1 - index])
+    }
   })
 
   it("collapses and expands a group", async () => {

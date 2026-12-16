@@ -126,6 +126,10 @@ func (s *stubService) DeleteModel(_ context.Context, modelID int64, actorID int6
 	return s.err
 }
 
+func (s *stubService) ProbeModel(_ context.Context, configID, modelID, actorID int64) (llmapp.ProbeResult, error) {
+	return llmapp.ProbeResult{}, s.err
+}
+
 func (s *stubService) ResetModelParams(_ context.Context, configID, modelID, actorID int64) (llm.Model, error) {
 	s.calls = append(s.calls, "reset_model_params")
 	s.lastID = configID
