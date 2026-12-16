@@ -88,6 +88,24 @@ describe("JobCardActionRules", () => {
     expect(reason).toHaveAttribute("title", expect.stringContaining("llm_capability_mismatch"))
   })
 
+  it("explains a busy conversation in Chinese and keeps diagnostics in the tooltip", () => {
+    const raw = "conversation is being written by another host turn"
+    render(
+      <JobCard
+        versionId="2001"
+        part={{ ...jobWith("failed"), kind: "chat.turn", code: "conversation_busy", reason: raw }}
+      />,
+    )
+
+    const reason = screen.getByTestId("job-card-reason")
+    expect(reason).toHaveTextContent("上一轮对话尚未结束")
+    expect(reason).toHaveTextContent("重新发送")
+    expect(reason).not.toHaveTextContent(raw)
+    expect(reason).not.toHaveTextContent("conversation_busy")
+    expect(reason).toHaveAttribute("title", expect.stringContaining("conversation_busy"))
+    expect(screen.getByRole("button", { name: "重试作业" })).toBeEnabled()
+  })
+
   it("translates a legacy design.round failure and hides the retry that cannot succeed (D-04)", () => {
     render(
       <JobCard

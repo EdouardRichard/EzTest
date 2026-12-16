@@ -17061,8 +17061,12 @@ components:
 
     TodoItem:
       type: object
-      required: [kind, title, version_id, version_title, severity, created_at, url]
+      required: [id, kind, title, version_id, version_title, severity, created_at, url]
       properties:
+        id:
+          type: string
+          pattern: '^[0-9]+$'
+          description: 待办来源记录的十进制 ID，与 kind 共同标识一条待办。待设计按版本汇总，使用版本 ID。
         kind:
           type: string
           enum:

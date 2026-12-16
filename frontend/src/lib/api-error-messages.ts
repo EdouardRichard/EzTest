@@ -223,6 +223,35 @@ export function localizeApiError(error: unknown, context: LocalizeContext = {}):
       field,
     })
 
+    // The English message may include Chinese judge findings. Localize both
+    // fields from the typed review state, including for batch confirmations.
+    if (error.code === "judgment_failed" || error.code === "judgment_pending") {
+      const id = readString(details.case_id)
+      const subject = id ? `用例 #${id}` : "该用例"
+      if (error.code === "judgment_pending") {
+        return {
+          message:
+            details.review_state === "reworking"
+              ? `${subject}正在修改，暂时无法确认。`
+              : `${subject}尚未完成评审，暂时无法确认。`,
+          nextAction: "请等待裁判完成评审后再确认。",
+          field,
+        }
+      }
+
+      let message = `${subject}未通过评审，暂时无法确认。`
+      if (details.review_state === "judge_unavailable") {
+        message = `${subject}的自动评审次数已达上限，裁判未能给出结果，暂时无法确认。`
+      } else if (details.review_state === "escalated_fail") {
+        message = `${subject}未通过评审，自动修改次数已达上限，暂时无法确认。`
+      }
+      return {
+        message,
+        nextAction: "请查看「裁判报告」，由管理员进行「人工决断」，或修改用例后重新评审。",
+        field,
+      }
+    }
+
     if (reason === "requirement_closed") {
       return {
         message: preferSpecificMessage(

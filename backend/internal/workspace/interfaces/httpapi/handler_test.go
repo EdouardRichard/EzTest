@@ -35,6 +35,7 @@ func actorRequest(method, target string, actor platform.Actor) *http.Request {
 }
 
 type todoItemResponse struct {
+	ID           string  `json:"id"`
 	Kind         string  `json:"kind"`
 	Title        string  `json:"title"`
 	VersionID    string  `json:"version_id"`
@@ -65,6 +66,7 @@ func TestListTodosReturnsSnapshotEnvelope(t *testing.T) {
 	service := &fakeService{snapshot: workspaceapp.Snapshot{
 		Items: []workspaceapp.TodoItem{
 			{
+				ID:           390000000000000001,
 				Kind:         workspaceapp.KindHumanRequest,
 				Title:        "接管请求",
 				VersionID:    2001,
@@ -75,6 +77,7 @@ func TestListTodosReturnsSnapshotEnvelope(t *testing.T) {
 				URL:          "/versions/2001?tab=execution",
 			},
 			{
+				ID:           4001,
 				Kind:         workspaceapp.KindRequirementConfirmation,
 				Title:        "需求 A",
 				VersionID:    2001,
@@ -120,7 +123,7 @@ func TestListTodosReturnsSnapshotEnvelope(t *testing.T) {
 		t.Fatalf("items = %d, want 2", len(envelope.Data.Items))
 	}
 	first := envelope.Data.Items[0]
-	if first.Kind != workspaceapp.KindHumanRequest || first.Title != "接管请求" ||
+	if first.ID != "390000000000000001" || first.Kind != workspaceapp.KindHumanRequest || first.Title != "接管请求" ||
 		first.VersionID != "2001" || first.VersionTitle != "订单中心" ||
 		first.Severity != workspaceapp.SeverityWarning ||
 		first.URL != "/versions/2001?tab=execution" {

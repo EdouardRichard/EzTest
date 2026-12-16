@@ -30,6 +30,7 @@ const HumanRequestTakeoverKind = "login_takeover"
 
 // TodoHit is one pending-work item of the workspace todo feed.
 type TodoHit struct {
+	ID           int64
 	Kind         string
 	Title        string
 	VersionID    int64
@@ -146,6 +147,7 @@ func (s *QueryService) OpenHumanRequests(ctx context.Context, viewer platform.Ac
 			continue
 		}
 		items = append(items, TodoHit{
+			ID:           row.ID,
 			Kind:         TodoKindHumanRequest,
 			Title:        row.Title,
 			VersionID:    row.VersionID,
@@ -173,6 +175,7 @@ func (s *QueryService) DeadWorkItems(ctx context.Context, limit int) ([]TodoHit,
 	items := make([]TodoHit, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, TodoHit{
+			ID:           row.ID,
 			Kind:         TodoKindDeadWorkItem,
 			Title:        row.Title,
 			VersionID:    row.VersionID,

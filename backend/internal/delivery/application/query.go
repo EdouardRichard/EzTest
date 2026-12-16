@@ -39,6 +39,7 @@ type SearchHit struct {
 
 // TodoHit is one pending-work item of the workspace todo feed.
 type TodoHit struct {
+	ID           int64
 	Kind         string
 	Title        string
 	VersionID    int64
@@ -184,6 +185,7 @@ func (s *QueryService) ListOpenIssues(ctx context.Context, limit int) ([]TodoHit
 	items := make([]TodoHit, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, TodoHit{
+			ID:           row.ID,
 			Kind:         TodoKindIssueConfirmation,
 			Title:        row.Title,
 			VersionID:    row.VersionID,
